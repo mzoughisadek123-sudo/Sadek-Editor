@@ -1,0 +1,2 @@
+Bundled from https://github.com/sergebulaev/instagram-skills (MIT, see LICENSE), plugin version 1.0.32.
+Used by the Clips tool as its viral-moment method: hook-formulas.md (IG1-IG10) and algorithm-heuristics.md (2026 ranking signals).
