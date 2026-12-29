@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sadek Editor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="defs" aria-hidden="true">
+    <filter id="wax" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
+    <filter id="wax-line" x="0" y="-100%" width="100%" height="300%"><feTurbulence type="fractalNoise" baseFrequency="0.05 0.4" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+  </svg>
+
+  <!-- Header: Sadi, the name, one live status line, and only what needs him. -->
+  <header class="top">
+    <button class="sadi-btn" id="mascot" data-mood="idle" type="button" aria-label="Meet Sadi" title="Meet Sadi"></button>
+    <div class="who">
+      <div class="name"><span class="brand">Sadek Editor</span><span class="project" id="project"></span></div>
+      <div class="status-row">
+        <span class="status" id="status" aria-live="polite">Getting ready…</span>
+        <span class="sadi-say" id="sadi-say" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <!-- Shows only when Claude or ChatGPT needs a sign-in (main.js paints it). -->
+      <span class="account" id="account" title="Claude connection"><span class="dot"></span><span class="label">…</span></span>
+      <button class="alert-btn" id="alert" type="button" hidden aria-label="Connection alerts" title="Something needs you: open Settings › Connections">
+        <span class="alert-dot" aria-hidden="true"></span><span class="alert-l" id="alert-l">1 alert</span>
+      </button>
+      <button class="icon-btn" id="open-search" type="button" title="Find a tool or setting (Ctrl+K)" aria-label="Find a tool or setting">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      </button>
+      <button class="icon-btn" id="new-chat" type="button" title="New chat" aria-label="New chat">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon-btn" id="open-settings" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h11m4 0h1"/><rect x="11" y="4.5" width="4" height="5" rx="1.2"/><rect x="15" y="14.5" width="4" height="5" rx="1.2"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="progress" id="progress"><div class="bar"></div></div>
+
+  <div class="shell">
+    <nav class="nav" id="nav" aria-label="Sections">
+      <button type="button" class="nav-b on" data-view="chat" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H10l-5 4V6.5A1.5 1.5 0 0 1 5 5z"/></svg><span class="nav-l" data-t="chat">Chat</span><i class="nav-dot" aria-hidden="true"></i></button>
+      <button type="button" class="nav-b" data-view="tools"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="nav-l" data-t="tools">Tools</span></button>
+      <button type="button" class="nav-b" data-view="history"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v5h5M12 7.5V12l3 2"/></svg><span class="nav-l" data-t="history">History</span></button>
+      <button type="button" class="nav-b" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h11m4 0h1"/><rect x="11" y="4.5" width="4" height="5" rx="1.2"/><rect x="15" y="14.5" width="4" height="5" rx="1.2"/></svg><span class="nav-l" data-t="settings">Settings</span></button>
+      <small class="nav-foot" id="nav-foot">Premiere Pro</small>
+    </nav>
+
+    <div class="views">
+      <!-- The job in progress: visible on every page, so he can look around while it runs. -->
+      <section id="job" class="job" role="progressbar" aria-labelledby="job-title" aria-valuemin="0" aria-valuemax="100" hidden>
+        <div class="job-line"><span class="job-title" id="job-title"></span><span class="job-pct" id="job-pct">0%</span></div>
+        <div class="job-track"><div class="job-fill" id="job-fill"></div></div>
+        <div class="job-line sub"><span class="job-step" id="job-step" aria-live="polite"></span><span class="job-left" id="job-left"></span></div>
+        <div class="job-steps" id="job-steps" hidden></div>
+      </section>
+
+      <!-- Chat -->
+      <div class="view view-chat" id="view-chat">
+        <main id="messages" class="messages" aria-live="polite"></main>
+        <form id="composer" class="composer">
+          <div class="chips" id="chips"></div>
+          <div class="composer-box">
+            <div class="input-row">
+              <!-- Dictation: shows while the mic records. Nothing is sent: OK puts the words in the box. -->
+              <div class="recorder" id="recorder" hidden>
+                <button type="button" class="rec-btn rec-cancel" id="rec-cancel" aria-label="Cancel recording" title="Cancel (Esc)">
+                  <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>
+                </button>
+                <div class="rec-live">
+                  <span class="rec-dot" aria-hidden="true"></span>
+                  <canvas class="rec-wave" id="rec-wave" aria-hidden="true"></canvas>
+                  <span class="rec-time" id="rec-time">0:00</span>
+                </div>
+                <button type="button" class="rec-btn rec-ok" id="rec-ok" aria-label="Done, put my words in the box" title="Done (Enter): your words go in the box, nothing is sent">
+                  <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                </button>
+              </div>
+              <textarea id="input" rows="1" placeholder="Ask Sadi…" aria-label="Message"></textarea>
+            </div>
+            <div class="composer-bar">
+              <button type="button" class="icon-btn small" id="composer-tools" title="Open a tool" aria-label="Open a tool">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <!-- Who answers: one tap, saved like Settings › AI models. The only provider picker in the panel. -->
+              <div class="ai-switch" id="ai-switch" role="group" aria-label="Who answers your messages">
+                <button type="button" data-ai="claude" aria-pressed="true" title="Claude answers (Settings › AI models)"><span class="ai-dot" aria-hidden="true"></span>Claude</button>
+                <button type="button" data-ai="chatgpt" aria-pressed="false" title="ChatGPT answers, on your ChatGPT plan. Music stays on Claude."><span class="ai-dot" aria-hidden="true"></span>ChatGPT</button>
+              </div>
+              <span class="push"></span>
+              <button id="mic" type="button" class="mic" aria-label="Speak" title="Talk instead of typing (Ctrl+Space). Press ✓ when you're done: your words go in the box, so you can read them before you send.">
+                <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+              </button>
+              <button id="send" type="submit" class="send" aria-label="Send">
+                <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="composer-foot"><span class="hint" id="hint">Enter send · Shift+Enter new line · Ctrl+Space talk · Esc stop</span></div>
+        </form>
+      </div>
+
+      <!-- Tools -->
+      <div class="view view-tools" id="view-tools" hidden>
+        <div class="page">
+          <h1 class="page-h" data-t="toolsTitle">Editing tools</h1>
+          <p class="page-p" data-t="toolsSub">Pick one job, or let Full edit build the whole video. Each tool shows its plan before it changes anything.</p>
+          <nav class="tiles" aria-label="Tools">
+            <button class="tile tile-wide" id="full-edit" title="Claude edits the whole video: talking, voiceover or music only. It watches every clip in the project, puts the shot that shows what is said on that word, adds music and sound effects, and builds it all in a new sequence. Your footage sequence is not changed.">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 4v5M13 4v5"/><path d="M10 12.5v5l4.5-2.5z"/></svg>
+              <span class="fe-text"><span class="fe-title">Full edit</span><small>Script in, finished edit out: cuts, B-roll, music, sound</small></span><span class="fe-go" aria-hidden="true">→</span>
+            </button>
+            <button class="tile" id="rough-cut" title="Keeps the main person (or both people in an interview, if you want the questions) and the last take of each line, and cuts silences and fillers into a new sequence">
+              <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>
+              <span class="tile-t">Rough cut</span><small>Silences, fillers and retakes out, in a new sequence</small>
+            </button>
+            <button class="tile" id="music" title="Suggest music (find, play and download tracks from Artlist and Epidemic Sound; type a brief first to steer it), Music ducking (the music dips under your voice, with an EQ notch where your voice sits) or a smooth music ending.">
+              <svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+              <span class="tile-t">Music</span><small>Find tracks, duck under the voice, smooth ending</small>
+            </button>
+            <button class="tile" id="captions" title="Fast, short captions in the Text panel, made with ElevenLabs or whisper (Settings). English, French, Arabic or two languages. Pick Check captions to fix a wrong word in every caption at once.">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></svg>
+              <span class="tile-t">Captions</span><small>English, French, Arabic or two languages</small>
+            </button>
+            <button class="tile" id="improve-audio" title="Cleans the voice with Adobe Podcast Enhance Speech (Speech 17%, Music 0%, Background 0%) and puts the enhanced audio on a new track; the original is muted. Uses selected audio clips, or the whole sequence's voice.">
+              <svg viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/><path d="M19 3l.7 1.6L21.3 5.3l-1.6.7L19 7.6l-.7-1.6-1.6-.7 1.6-.7z"/></svg>
+              <span class="tile-t">Improve Audio</span><small>Adobe Podcast Enhance Speech on a new track</small>
+            </button>
+            <button class="tile" id="organize" title="Moves the loose items at the top of the Project panel (sound effects, images, graphics, footage, music) into your own matching folders. Never touches what is already in a folder or your sequences, never deletes a folder. Shows the plan first; Undo puts them back.">
+              <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 12h8M8 15.5h5"/></svg>
+              <span class="tile-t">Organize</span><small>Loose project items into your folders</small>
+            </button>
+            <button class="tile" id="effects" title="Your 5 most-used effects across your projects, plus a search for any effect. Click one to add it to the selected clips or adjustment layer.">
+              <svg viewBox="0 0 24 24"><path d="M12 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.3l5-.7z"/><path d="M5 20h14"/></svg>
+              <span class="tile-t">Effects</span><small>Your most-used effects on the selected clips</small>
+            </button>
+          </nav>
+          <button type="button" class="chip find-chip" id="tools-find" data-t="findTool">Find a tool · Ctrl K</button>
+        </div>
+      </div>
+
+      <!-- History: real jobs from this panel, per sequence (lib/shell.js). -->
+      <div class="view view-history" id="view-history" hidden>
+        <div class="page" id="history"></div>
+      </div>
+
+      <!-- Settings: one section open at a time. -->
+      <div class="view view-settings" id="view-settings" hidden>
+        <section id="settings" class="settings page" hidden>
+          <div class="set-head"><h1 class="page-h" data-t="settings">Settings</h1><button class="btn small" id="close-settings" type="button">Done</button></div>
+          <p class="page-p">Saved only on this PC. Keys stay masked.</p>
+
+          <details class="set-sec" data-sec="ai" open>
+            <summary><span class="sec-t">AI models</span><small>Claude, ChatGPT, Gemini and who covers when one fails</small></summary>
+            <div class="sec-body">
+              <label class="set-row">Default AI
+                <select id="set-provider">
+                  <option value="auto">Auto: Claude Opus for chat (Gemini only if Claude fails), Gemini for the fast Rough cut steps</option>
+                  <option value="claude">Claude only</option>
+                  <option value="chatgpt">ChatGPT: chat and jobs on your ChatGPT plan (Claude for music, and when ChatGPT can't answer)</option>
+                  <option value="gemini">Gemini only</option>
+                </select>
+              </label>
+              <p class="set-help" id="chatgpt-help" hidden></p>
+              <p class="set-help">The Claude | ChatGPT switch under the message box changes this same setting. When one service fails, the panel says which one took over.</p>
+              <div class="set-group">
+                <div class="set-label">Gemini API key <a href="#" data-url="https://aistudio.google.com/apikey">get one free at Google AI Studio</a></div>
+                <p class="set-help">Your Gemini Pro app subscription doesn't include API access. Sign in at aistudio.google.com/apikey with your Google account, click <em>Create API key</em> and paste it here. Never share your Google password.</p>
+                <div class="settings-row"><input id="set-gemini-key" type="password" placeholder="AIza…" autocomplete="off" aria-label="Gemini API key"><button class="btn" id="test-gemini" type="button">Test</button></div>
+                <label class="set-row">Gemini model
+                  <select id="set-gemini-model">
+                    <option value="gemini-3.6-flash">Gemini 3.6 Flash (fastest)</option>
+                    <option value="gemini-3.8-flash">Gemini 3.8 Flash (slow to think)</option>
+                    <option value="gemini-4-carbon">Gemini 4 Carbon (most capable)</option>
+                    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (preview)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="set-group" id="anthropic-group">
+                <div class="set-label">Anthropic API key (only without Claude Code)</div>
+                <div class="settings-row"><input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key"></div>
+              </div>
+            </div>
+          </details>
+
+          <details class="set-sec" data-sec="connections">
+            <summary><span class="sec-t">Connections &amp; credits</span><small id="conn-sum">What each service can do right now</small></summary>
+            <div class="sec-body">
+              <button class="svc-line" id="svc-line" type="button" title="What each service can do right now. Click to check again.">
+                <span class="svc" data-svc="claude"><span class="dot"></span><span class="svc-l">Claude</span></span>
+                <span class="svc" data-svc="chatgpt" style="display:none"><span class="dot"></span><span class="svc-l">ChatGPT</span></span>
+                <span class="svc" data-svc="gemini"><span class="dot"></span><span class="svc-l">Gemini</span></span>
+                <span class="svc" data-svc="artlist"><span class="dot"></span><span class="svc-l">Artlist</span></span>
+                <span class="svc" data-svc="epidemic"><span class="dot"></span><span class="svc-l">Epidemic</span></span>
+              </button>
+              <button class="engine-line" id="engine-line" type="button" title="Which service turns speech into text.">
+                <span class="dot"></span><span class="label">Speech to text: checking…</span>
+              </button>
+              <button class="credits" id="credits" type="button" hidden title="ElevenLabs credits left">
+                <span class="credits-name">ElevenLabs</span>
+                <span class="credits-num" id="credits-num">…</span>
+                <span class="credits-bar"><span class="credits-fill" id="credits-fill"></span></span>
+              </button>
+              <p class="set-help">Click the service line to check again. Hover a service to see what it can do.</p>
+            </div>
+          </details>
+
+          <details class="set-sec" data-sec="speech">
+            <summary><span class="sec-t">Speech, audio &amp; captions</span><small>ElevenLabs, Adobe Podcast, whisper</small></summary>
+            <div class="sec-body">
+              <label class="set-row">Speech to text (Captions and Rough cut)
+                <select id="set-transcriber">
+                  <option value="auto">Auto: ElevenLabs, then Adobe Podcast or Gemini (Arabic), then whisper</option>
+                  <option value="adobe">Free only: Adobe Podcast, Gemini for Arabic, then whisper</option>
+                  <option value="whisper">Whisper only: free, on your GPU, no internet</option>
+                </select>
+              </label>
+              <p class="set-help">Anything a service can't do (no credits, a busy server) falls to the next one. Arabic goes to Gemini with your Gemini key: Gemini writes the words, whisper on your GPU times each one. Adobe Podcast runs in the same hidden browser as <em>Improve Audio</em> and deletes its temporary project afterwards. Voice commands use ElevenLabs or whisper.</p>
+              <div class="set-group">
+                <div class="set-label">ElevenLabs API key <a href="#" data-url="https://elevenlabs.io/app/settings/api-keys">create one</a></div>
+                <p class="set-help">Makes <em>Captions</em> and tells interview speakers apart in <em>Rough cut</em>. Give the key Speech-to-Text access.</p>
+                <div class="settings-row"><input id="set-eleven-key" type="password" placeholder="sk_…" autocomplete="off" aria-label="ElevenLabs API key"><button class="btn" id="test-eleven" type="button">Test</button></div>
+              </div>
+            </div>
+          </details>
+
+          <details class="set-sec" data-sec="sadi">
+            <summary><span class="sec-t">Sadi</span><small>Animations, personality and language</small></summary>
+            <div class="sec-body" id="sadi-settings"></div>
+          </details>
+
+          <details class="set-sec" data-sec="memory">
+            <summary><span class="sec-t">Memory &amp; learning</span><small>Your rules and what it learned from your edits</small></summary>
+            <div class="sec-body">
+              <button class="learn" id="learn" type="button" aria-label="What Sadek Editor has learned about your editing"><span class="dot"></span><span class="label">Learning</span></button>
+              <p class="set-help">Watches how you edit (no AI, nothing slows down). Click above to see, forget or pause what it learned. Type “remember …” or “forget …” in the chat to change your rules, and “report” to see everything it logged.</p>
+            </div>
+          </details>
+
+          <details class="set-sec" data-sec="shortcuts">
+            <summary><span class="sec-t">Shortcuts</span><small>Only while the panel has focus</small></summary>
+            <div class="sec-body">
+              <div class="kv"><span>Find a tool or setting</span><kbd>Ctrl K</kbd></div>
+              <div class="kv"><span>Send</span><kbd>Enter</kbd></div>
+              <div class="kv"><span>New line</span><kbd>Shift Enter</kbd></div>
+              <div class="kv"><span>Talk instead of typing</span><kbd>Ctrl Space</kbd></div>
+              <div class="kv"><span>Stop the running job</span><kbd>Esc</kbd></div>
+              <p class="set-help">Premiere's own shortcuts (Ctrl+Z and the rest) keep working when the panel isn't focused.</p>
+            </div>
+          </details>
+
+          <div class="set-foot">
+            <div class="set-status" id="set-status" aria-live="polite"></div>
+            <button id="save-key" class="btn primary" type="button">Save</button>
+          </div>
+          <p class="set-help">Keys are saved only on this PC, in %APPDATA%\SadekClaudeEditor\settings.json. Leave a key field empty to keep the saved one. Sadi's options save as soon as you change them.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="dlg" id="palette" aria-label="Find a tool or setting"></dialog>
+  <dialog class="dlg studio" id="sadi-studio" aria-label="Meet Sadi"></dialog>
+
+  <script src="lib/csinterface.js"></script>
+  <script src="lib/markdown.js"></script>
+  <script src="lib/progress.js"></script>
+  <script src="lib/memory.js"></script>
+  <script src="lib/gemini.js"></script>
+  <script src="lib/chatgpt.js"></script>
+  <script src="lib/claude-bridge.js"></script>
+  <script src="lib/sadi.js"></script>
+  <script src="lib/shell.js"></script>
+  <script src="lib/elevenlabs.js"></script>
+  <script src="lib/speakers.js"></script>
+  <script src="lib/analyze.js"></script>
+  <script src="lib/listen.js"></script>
+  <script src="lib/roughcut.js"></script>
+  <script src="lib/food.js"></script>
+  <script src="lib/voice.js"></script>
+  <script src="lib/music.js"></script>
+  <script src="lib/captions.js"></script>
+  <script src="lib/enhance.js"></script>
+  <script src="lib/geministt.js"></script>
+  <script src="lib/adobetx.js"></script>
+  <script src="lib/duck.js"></script>
+  <script src="lib/ending.js"></script>
+  <script src="lib/style.js"></script>
+  <script src="lib/fulledit.js"></script>
+  <script src="lib/guideline.js"></script>
+  <script src="lib/camsync.js"></script>
+  <script src="lib/beats.js"></script>
+  <script src="lib/catalog.js"></script>
+  <script src="lib/learn.js"></script>
+  <script src="lib/premiere-tools.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
